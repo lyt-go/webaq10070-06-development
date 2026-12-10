@@ -2,6 +2,7 @@ import { MODULE_BY_KEY } from '@/data/modules'
 import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
 import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
 import { domainFor } from '@/domain'
+import { versionInRange } from '@/domain/version-range'
 
 // 会写进数据的「往回走」动作：命中就把这条记录标成异常态，看板上能一眼看出来。
 const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
@@ -195,7 +196,8 @@ export function confirmDepAndCheckVuln(depId: number): ActionResult {
   const r = runAction('dep', depId, '确认清单'); if (!r.ok) return r
   const depRows = listRows('dep'); const d = depRows.find(dr => Number(dr.id) === depId)
   if (!d) return { ok: true, message: '依赖清单已确认' }
-  const pkg = String(d['包名'] ?? ''); const vulnRows = listRows('vuln')
+  const pkg = String(d['包名'] ?? ''); const version = String(d['安装版本'] ?? ''); const vulnRows = listRows('vuln')
   const related = vulnRows.filter(v => String(v['受影响包'] ?? '') === pkg && v.status !== '已撤回')
-  return { ok: true, message: `依赖清单已确认，发现${related.length}条关联漏洞记录` }
+  const hit = related.filter(v => versionInRange(version, String(v['受影响版本'] ?? '')).ok).length
+  return { ok: true, message: `依赖清单已确认，安装版本 ${version} 命中${hit}条关联漏洞记录（同名包其他版本另行复核）` }
 }

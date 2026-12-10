@@ -21,6 +21,14 @@
         <button class="btn ghost" data-testid="batch-rollback" type="button" @click="batchRollbackAll" :disabled="confirmedCount === 0">
           批量撤回({{ confirmedCount }})
         </button>
+        <RouterLink
+          v-if="meta.key === 'patch'"
+          class="btn primary"
+          to="/patch/desk"
+          data-testid="open-patch-desk"
+        >
+          补丁申请办理台
+        </RouterLink>
       </div>
     </header>
 
@@ -60,6 +68,7 @@
         <tr>
           <th v-for="column in meta.fields" :key="column">{{ column }}</th>
           <th>当前状态</th>
+          <th v-if="meta.key === 'dep'">版本漏洞复核</th>
           <th>可执行动作</th>
         </tr>
       </thead>
@@ -67,6 +76,15 @@
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
+          <td v-if="meta.key === 'dep'">
+            <RouterLink
+              class="link review-link"
+              :to="`/dep/${row.id}/review`"
+              :data-testid="`review-link-${row.id}`"
+            >
+              版本复核（命中 {{ depHitCount(row).hit }} · 待确认 {{ depHitCount(row).unresolved }}）
+            </RouterLink>
+          </td>
           <td class="row-actions">
             <button
               v-for="action in meta.actions"
@@ -81,7 +99,7 @@
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td :colspan="meta.fields.length + 2" class="empty-state">
+          <td :colspan="meta.fields.length + 2 + (meta.key === 'dep' ? 1 : 0)" class="empty-state">
             暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
           </td>
         </tr>
@@ -126,6 +144,7 @@ import {
 } from '@/api/local-service'
 import { listRows } from '@/data/local-store'
 import type { EntryRow } from '@/data/types'
+import { countVersionHits } from '@/domain/version-range'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -160,9 +179,23 @@ const crossModuleData = computed(() => {
   try {
     if (meta.key === 'dep') {
       const vulnRows = listRows('vuln')
-      const relatedCount = rows.value.filter(r => vulnRows.some(v => String(v['受影响包'] ?? '') === String(r['包名'] ?? ''))).length
-      items.push({ label: '关联漏洞包数', value: String(relatedCount) })
-      items.push({ label: '漏洞记录总数', value: String(vulnRows.length) })
+      // 按「包名 + 实际安装版本 vs 受影响版本范围」逐条判定，
+      // 同名包的两个安装版本不再因为包名相同而合并计数。
+      let versionHitDeps = 0
+      let totalHits = 0
+      let unresolvedDeps = 0
+      for (const row of rows.value) {
+        const samePackage = vulnRows.filter(
+          (vuln) => String(vuln['受影响包'] ?? '') === String(row['包名'] ?? '') && vuln.status !== '已撤回',
+        )
+        const { hit, unresolved } = countVersionHits(String(row['安装版本'] ?? ''), samePackage)
+        totalHits += hit
+        if (hit > 0) versionHitDeps += 1
+        if (unresolved > 0) unresolvedDeps += 1
+      }
+      items.push({ label: '按版本命中漏洞的依赖数', value: String(versionHitDeps) })
+      items.push({ label: '本版本命中漏洞总条数', value: String(totalHits) })
+      items.push({ label: '存在未命中/无法确认关联的依赖数', value: String(unresolvedDeps) })
     }
     if (meta.key === 'vuln') {
       const depRows = listRows('dep')
@@ -196,6 +229,14 @@ const crossModuleData = computed(() => {
 function resetFilters() {
   filters.value = {}
   void reload()
+}
+
+// 单行依赖的版本级漏洞命中统计：仅依赖 version-range 纯函数，不加载复核页面资源。
+function depHitCount(row: EntryRow): { hit: number; unresolved: number } {
+  const samePackage = listRows('vuln').filter(
+    (vuln) => String(vuln['受影响包'] ?? '') === String(row['包名'] ?? '') && vuln.status !== '已撤回',
+  )
+  return countVersionHits(String(row['安装版本'] ?? ''), samePackage)
 }
 
 async function exportRows() {

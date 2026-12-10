@@ -9,9 +9,9 @@ export const CROSS_REFERENCE_MAP: Record<string, Record<string, string>> = {
     secrets: '密钥扫描: 产物路径中是否命中密钥规则',
   },
   dep: {
-    vuln: '漏洞记录: 依赖包名对应的安全漏洞',
+    vuln: '漏洞记录: 依赖包名与安装版本对照漏洞受影响版本范围后的安全漏洞',
     license: '许可证审计: 依赖许可类型对应的合规审计',
-    patch: '补丁管理: 依赖包相关的安全补丁',
+    patch: '补丁管理: 依赖包具体安装版本相关的安全补丁',
   },
   lock: {
     artifact: '构建产物: 锁定版本对应的编译产物',
@@ -22,13 +22,13 @@ export const CROSS_REFERENCE_MAP: Record<string, Record<string, string>> = {
     dep: '依赖清单: 许可类型在依赖中的使用情况',
   },
   vuln: {
-    dep: '依赖清单: 漏洞影响的包是否在依赖中',
+    dep: '依赖清单: 漏洞受影响包的实际安装版本是否落在受影响版本范围内',
     patch: '补丁管理: 漏洞对应的补丁记录',
     monitor: '构建监控: 漏洞数量是否超监控阈值',
   },
   patch: {
     vuln: '漏洞记录: 补丁对应的CVE漏洞',
-    dep: '依赖清单: 补丁目标版本对应的依赖',
+    dep: '依赖清单: 补丁目标版本对应的具体依赖安装版本',
   },
   config: {
     env_var: '环境变量: 配置值中引用的环境变量',

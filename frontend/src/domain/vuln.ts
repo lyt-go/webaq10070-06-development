@@ -1,11 +1,12 @@
 import type { EntryRow } from '@/data/types'
+import { validateRangeExpression } from './version-range'
 
 export const MODULE = 'vuln'
 export const ENTITY = '漏洞记录'
 export const NAME = '漏洞记录'
 export const OPERATION_TERM = "记录漏洞"
-export const FIELDS = ["漏洞编号", "受影响包", "严重等级", "稿件标识", "经手编辑", "登记日期", "备注"]
-export const REQUIRED_FIELDS = ["漏洞编号", "受影响包", "严重等级"]
+export const FIELDS = ["漏洞编号", "受影响包", "受影响版本", "严重等级", "稿件标识", "经手编辑", "登记日期", "备注"]
+export const REQUIRED_FIELDS = ["漏洞编号", "受影响包", "受影响版本", "严重等级"]
 export const STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
 export const ACTION_RULES: Record<string, string> = {"记录漏洞": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
 
@@ -20,6 +21,7 @@ export function validate(values: Record<string, string>): string[] {
   if (values['漏洞编号']?.trim() && !CVE_RE.test(values['漏洞编号'].trim())) errors.push('漏洞编号需符合 CVE-YYYY-NNNN 格式')
   if (values['严重等级']?.trim() && !VALID_SEVERITY.includes(values['严重等级'].trim())) errors.push(`严重等级必须为：${VALID_SEVERITY.join('、')}`)
   if (values['受影响包']?.trim() && values['受影响包'].trim().length < 2) errors.push('受影响包名称长度不足')
+  if (values['受影响版本']?.trim()) errors.push(...validateRangeExpression(values['受影响版本']))
   if (values['稿件标识']?.trim() && !/^VULN-\d{4}$/.test(values['稿件标识'].trim())) errors.push('稿件标识格式需为 VULN-XXXX')
   return errors
 }

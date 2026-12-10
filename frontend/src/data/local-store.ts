@@ -20,7 +20,18 @@ function readStorage(): Record<string, EntryRow[]> {
   }
   try {
     const parsed = JSON.parse(raw) as Record<string, EntryRow[]>
-    return { ...fallback, ...parsed }
+    const merged = { ...fallback, ...parsed }
+    // 迁移：旧版本播种的漏洞记录没有「受影响版本」字段，按 id 从新种子回填，
+    // 保证升级后版本复核不会因为字段缺失而把全部关联误判为无法确认。
+    if (Array.isArray(merged.vuln)) {
+      const seedById = new Map(SEED_ROWS.vuln.map((row) => [Number(row.id), row]))
+      merged.vuln = merged.vuln.map((row) => {
+        if (row['受影响版本'] !== undefined) return row
+        const seed = seedById.get(Number(row.id))
+        return seed ? { ...row, 受影响版本: seed['受影响版本'] ?? '' } : { ...row, 受影响版本: '' }
+      })
+    }
+    return merged
   } catch {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback))
     return fallback
